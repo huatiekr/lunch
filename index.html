@@ -136,7 +136,7 @@ function open(id){
   ${can?"":'<p class="warn">마감되어 관리자만 바꿀 수 있어요.</p>'}
   <div class="opts">${VALS.map(o=>`<button class="opt ${CLS[o]}${o===p.v?" sel":""}" data-v="${o}" ${can?"":"disabled"}>${o}</button>`).join("")}</div>
   <div class="rng"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rg" ${can?"":"disabled"}> 여러 날 같이 적용 (연차 등)</label><span>~</span><input type="date" id="rgTo" min="${st.date}" value="${shift(st.date,1)}" ${can?"":"disabled"}><span class="hint">주말 제외</span></div>
-  <div class="row"><button class="btn" id="setMe">${st.me===p.id?"내 이름 표시 해제":"이 이름이 나예요"}</button><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
+  <div class="row"><button class="btn" id="setMe">${st.me===p.id?"나로 설정 해제":"나로 설정"}</button><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
   ov.classList.add("on");
   sh.querySelectorAll(".opt").forEach(b=>b.onclick=()=>apply(p,b.dataset.v));
   $("#setMe").onclick=()=>{st.me=st.me===p.id?null:p.id;try{st.me?localStorage.setItem("lunch-me",st.me):localStorage.removeItem("lunch-me")}catch(e){}close();render()};
