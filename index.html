@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>도시락 신청</title>
+<style>
+:root{--bg:#fbf8f1;--card:#fff;--ink:#1d2620;--mute:#6b736d;--line:#e6e0d2;--lid:#1f5d45;--acc:#e9791c;--m6:#1f6b4c;--m7:#2b579a;--ms:#5a8a1c;--mx:#8e948f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto}
+.m6{--c:var(--m6)}.m7{--c:var(--m7)}.ms{--c:var(--ms)}.mx{--c:var(--mx)}
+.top{background:var(--lid);color:#fff;padding:12px 16px 16px}
+.dnav{display:flex;align-items:center;gap:8px}
+.dnav button{width:44px;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.15);color:#fff;font-size:22px;flex:none}
+.dmid{flex:1;text-align:center}
+#date{font-size:clamp(22px,6vw,30px);font-weight:700;line-height:1.2;white-space:nowrap}
+#status{display:inline-block;margin-top:4px;font-size:14px;background:rgba(255,255,255,.16);padding:2px 12px;border-radius:99px}
+#status.off{background:var(--acc)}
+main{padding:14px 16px 40px}
+h2{font-size:17px;margin:20px 0 8px}
+.hint{color:var(--mute);font-size:14px;font-weight:400}
+.memo{background:#fff4e6;border-radius:12px;padding:10px 14px;margin-bottom:4px;font-weight:600}
+.menu{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px}
+.menu dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+.menu dt{color:var(--mute);font-size:14px;white-space:nowrap;padding-top:1px}
+.menu dd{margin:0}
+.only7{display:inline-block;font-size:12px;font-weight:700;color:var(--m7);border:1.5px solid var(--m7);border-radius:6px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.src{display:inline-block;margin-top:8px;font-size:14px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.p{position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;min-height:76px;display:flex;flex-direction:column;gap:6px}
+.p .nm{font-size:17px;font-weight:600;padding-right:34px}
+.p .v{align-self:flex-start;font-size:14px;font-weight:600;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.p.mx .nm{color:var(--mute)}
+.p.chg{border:2px solid var(--acc)}
+.tag{position:absolute;top:11px;right:12px;font-size:12px;font-weight:700;color:var(--acc)}
+.me{font-size:12px;background:var(--ink);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;font-style:normal}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.on{display:flex}
+.sh{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px 28px;max-height:92vh;overflow:auto}
+.sh h3{font-size:24px;margin:0;line-height:1.2}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.opt{min-height:62px;border-radius:14px;border:2px solid var(--line);background:none;font-size:19px;font-weight:700;color:var(--c)}
+.opt.sel{background:var(--c);color:#fff;border-color:var(--c)}
+.rng{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;padding:12px;border-radius:12px;background:var(--bg)}
+.rng input[type=checkbox]{width:22px;height:22px}
+.rng input[type=date]{font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;padding:0 14px}
+.warn{color:var(--acc);font-weight:600;font-size:14px;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:20;max-width:92vw;display:none}
+.toast.on{display:block}
+.busy{opacity:.55;pointer-events:none}
+.ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.exr{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px}
+.exr b{flex:1;color:var(--c)}.exr output{min-width:2ch;text-align:center;font-weight:700;font-size:18px}
+.exr button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:none;font-size:20px}
+</style></head><body>
+<header class="top"><div class="wrap dnav">
+  <button id="prev" aria-label="이전 근무일">‹</button>
+  <div class="dmid"><div id="date">불러오는 중…</div><span id="status"></span></div>
+  <button id="next" aria-label="다음 근무일">›</button>
+</div></header>
+<main class="wrap">
+  <div id="memo" class="memo" hidden></div>
+  <section id="menuSec"></section>
+  <h2>신청 <span class="hint">· 이름을 눌러 바꿔요. 그대로면 아무것도 안 해도 돼요.</span></h2>
+  <div id="board" class="grid"></div>
+  <div id="gWrap" hidden><h2>손님 <span class="hint">· 명단 밖 손님 몫. 그날만 적용돼요.</span></h2><div class="ex" id="ex"></div></div>
+</main>
+<div class="ov" id="ov"><div class="sh" id="sh" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const VALS=["6찬","7찬","샐러드","제외"];
+const CLS={"6찬":"m6","7찬":"m7","샐러드":"ms","제외":"mx"};
+const DOW="일월화수목금토";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ymd=s=>s.split("-").map(Number);
+const fmt=s=>{const [y,m,d]=ymd(s);return `${m}월 ${d}일 (${DOW[new Date(Date.UTC(y,m-1,d)).getUTCDay()]})`};
+const shift=(s,n)=>{const [y,m,d]=ymd(s);let t=Date.UTC(y,m-1,d);do{t+=n*864e5}while([0,6].includes(new Date(t).getUTCDay()));return new Date(t).toISOString().slice(0,10)};
+const API="https://script.google.com/macros/s/AKfycbzQQ0S0zt3UZplJzBlaqno-asEfcqtU2Tl8Zr9bMFYD7-pCvNP9ixLMQ_2s29v4LBpiKA/exec";
+const run=(fn,...a)=>fetch(API,{method:"POST",body:JSON.stringify({action:fn,args:a})}).then(r=>{if(!r.ok)throw new Error("서버 연결 오류 ("+r.status+")");return r.json()}).then(j=>{if(!j.ok)throw new Error(j.error||"오류");return j.data});
+const st={data:null,date:"",me:null,busy:false};
+try{st.me=localStorage.getItem("lunch-me")}catch(e){}
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2800)}
+
+async function load(date,quiet){
+  if(!quiet)document.body.classList.add("busy");
+  try{const d=await run("getDay",date||"");if(!quiet||d.date===st.date){st.data=d;st.date=d.date;render()}}
+  catch(e){if(!quiet)toast("불러오지 못했어요: "+(e.message||e))}
+  document.body.classList.remove("busy");
+}
+
+function menuHtml(m,url){
+  const link=`<a class="src" href="${esc(url)}" target="_blank" rel="noopener">업체 식단표 보기 ›</a>`;
+  if(!m)return `<div class="menu"><span class="hint">이날 식단을 찾지 못했어요.</span><br>${link}</div>`;
+  if(m.note)return `<div class="menu">${esc(m.note)}<br>${link}</div>`;
+  const rows=[];
+  const add=(k,v)=>{if(v)rows.push(`<dt>${k}</dt><dd>${v}</dd>`)};
+  add("밥 · 국",[m.rice,m.soup].filter(Boolean).map(esc).join(" · "));
+  add("주메뉴",esc(m.main));add("부메뉴",esc(m.side));
+  const ds=(m.dishes||[]).map((d,i)=>d?esc(d)+(i===4?'<span class="only7">7찬만</span>':""):"").filter(Boolean);
+  add("반찬",ds.join(", "));
+  return `<div class="menu"><dl>${rows.join("")}</dl>${link}</div>`;
+}
+
+function render(){
+  const d=st.data;if(!d)return;
+  $("#date").textContent=fmt(d.date);
+  let msg;
+  if(d.date<d.today)msg="지난 날짜예요";
+  else if(d.date===d.today)msg=d.left>0?`${d.cutoff} 마감 · ${d.left>=60?Math.floor(d.left/60)+"시간 ":""}${d.left%60}분 남음`:`${d.cutoff} 마감됨`;
+  else msg=`${d.cutoff} 마감 전까지 변경 가능`;
+  const s=$("#status");s.textContent=msg;s.classList.toggle("off",d.locked);
+  const memo=$("#memo");memo.hidden=!d.memo;memo.textContent=d.memo||"";
+  $("#menuSec").innerHTML=`<h2>${d.date===d.today?"오늘":fmt(d.date).replace(/ \(.\)/,"")} 메뉴</h2>`+menuHtml(d.menu,d.menuUrl);
+  const lk=d.locked,ex=d.extras||{};
+  $("#gWrap").hidden=false;
+  $("#ex").innerHTML=["6찬","7찬","샐러드"].map(m=>`<div class="exr ${CLS[m]}"><b>${m}</b><button data-ex="${m}" data-d="-1" aria-label="${m} 손님 줄이기" ${lk||!ex[m]?"disabled":""}>−</button><output>${+ex[m]||0}</output><button data-ex="${m}" data-d="1" aria-label="${m} 손님 늘리기" ${lk?"disabled":""}>+</button></div>`).join("");
+  if(!d.people.length){$("#board").innerHTML=`<p class="hint">아직 직원 명단이 없어요. 관리자에게 말해 주세요.</p>`;return}
+  const list=[...d.people].sort((a,z)=>(z.id===st.me)-(a.id===st.me));
+  $("#board").innerHTML=list.map(p=>`<button class="p ${CLS[p.v]}${p.changed?" chg":""}" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}${p.id===st.me?'<i class="me">나</i>':""}</span><span class="v">${esc(p.v)}</span>${p.changed?'<span class="tag">변경</span>':""}</button>`).join("");
+}
+
+const ov=$("#ov"),sh=$("#sh");
+const close=()=>{ov.classList.remove("on");sh.innerHTML=""};
+ov.addEventListener("click",e=>{if(e.target===ov)close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+
+function open(id){
+  const p=st.data.people.find(x=>x.id===id);if(!p)return;
+  const can=!st.data.locked;
+  sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 기본 ${esc(p.def)}</p>
+  ${can?"":'<p class="warn">마감되어 관리자만 바꿀 수 있어요.</p>'}
+  <div class="opts">${VALS.map(o=>`<button class="opt ${CLS[o]}${o===p.v?" sel":""}" data-v="${o}" ${can?"":"disabled"}>${o}</button>`).join("")}</div>
+  <div class="rng"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rg" ${can?"":"disabled"}> 여러 날 같이 적용 (연차 등)</label><span>~</span><input type="date" id="rgTo" min="${st.date}" value="${shift(st.date,1)}" ${can?"":"disabled"}><span class="hint">주말 제외</span></div>
+  <div class="row"><button class="btn" id="setMe">${st.me===p.id?"내 이름 표시 해제":"이 이름이 나예요"}</button><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
+  ov.classList.add("on");
+  sh.querySelectorAll(".opt").forEach(b=>b.onclick=()=>apply(p,b.dataset.v));
+  $("#setMe").onclick=()=>{st.me=st.me===p.id?null:p.id;try{st.me?localStorage.setItem("lunch-me",st.me):localStorage.removeItem("lunch-me")}catch(e){}close();render()};
+  $("#cls").onclick=close;
+}
+
+async function apply(p,v){
+  if(st.busy)return;st.busy=true;sh.classList.add("busy");
+  const until=$("#rg").checked?$("#rgTo").value:"";
+  try{
+    const r=await run("setPick",st.date,p.id,v,st.me||"",until);
+    close();toast(`${p.name} · ${v}${r.n>1?` (${r.n}일 적용)`:""}`);await load(st.date);
+  }catch(e){toast(e.message||String(e));sh.classList.remove("busy")}
+  st.busy=false;
+}
+
+$("#board").addEventListener("click",e=>{const b=e.target.closest(".p");if(b)open(b.dataset.id)});
+$("#ex").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-ex]");if(!b||st.busy)return;st.busy=true;
+  try{await run("addGuest",st.date,b.dataset.ex,+b.dataset.d);await load(st.date,true)}
+  catch(err){toast(err.message||String(err))}
+  st.busy=false;
+});
+$("#prev").onclick=()=>st.date&&load(shift(st.date,-1));
+$("#next").onclick=()=>st.date&&load(shift(st.date,1));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&st.date&&!ov.classList.contains("on"))load(st.date,true)});
+setInterval(()=>{if(!document.hidden&&st.date&&!ov.classList.contains("on")&&!st.busy)load(st.date,true)},60000);
+load("");
+}
+</script>
+</body></html>
