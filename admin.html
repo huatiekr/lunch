@@ -138,7 +138,7 @@ function menuHtml(m,url){
   const rows=[],add=(k,v)=>{if(v)rows.push(`<dt>${k}</dt><dd>${v}</dd>`)};
   add("밥 · 국",[m.rice,m.soup].filter(Boolean).map(esc).join(" · "));
   add("주메뉴",esc(m.main));add("부메뉴",esc(m.side));
-  add("반찬",(m.dishes||[]).map((d,i)=>d?esc(d)+(i===4?'<span class="only7">7찬만</span>':""):"").filter(Boolean).join(", "));
+  add("반찬",(m.dishes||[]).map((d,i)=>d?esc(d)+(i===4?'<span class="only7">7찬</span>':""):"").filter(Boolean).join(", "));
   return `<div class="menu"><dl>${rows.join("")}</dl>${link}</div>`;
 }
 
