@@ -53,6 +53,10 @@ h2{font-size:17px;margin:20px 0 8px}
 .exr{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px}
 .exr b{flex:1;color:var(--c)}.exr output{min-width:2ch;text-align:center;font-weight:700;font-size:18px}
 .exr button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:none;font-size:20px}
+.p.grp{border-style:dashed;background:#f6faf7}.p.grp:not(.mx){--c:var(--lid)}
+.gl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.gl b{flex:1;font-size:18px;color:var(--c)}.gl output{min-width:2ch;text-align:center;font-weight:700;font-size:20px}
+.gl button{width:48px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:none;font-size:22px}
 </style></head><body>
 <header class="top"><div class="wrap dnav">
   <button id="prev" aria-label="이전 근무일">‹</button>
@@ -64,7 +68,6 @@ h2{font-size:17px;margin:20px 0 8px}
   <section id="menuSec"></section>
   <h2>신청 <span class="hint">· 이름을 눌러 바꿔요. 그대로면 아무것도 안 해도 돼요.</span></h2>
   <div id="board" class="grid"></div>
-  <div id="gWrap" hidden><h2>손님 <span class="hint">· 명단 밖 손님 몫. 그날만 적용돼요.</span></h2><div class="ex" id="ex"></div></div>
 </main>
 <div class="ov" id="ov"><div class="sh" id="sh" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -73,6 +76,7 @@ h2{font-size:17px;margin:20px 0 8px}
 {
 const VALS=["6찬","7찬","샐러드","제외"];
 const CLS={"6찬":"m6","7찬":"m7","샐러드":"ms","제외":"mx"};
+const MENUS=["6찬","7찬","샐러드"],GROUPS=["손님","XCMG"];
 const DOW="일월화수목금토";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -84,6 +88,7 @@ const run=(fn,...a)=>fetch(API,{method:"POST",body:JSON.stringify({action:fn,arg
 const st={data:null,date:"",me:null,busy:false};
 try{st.me=localStorage.getItem("lunch-me")}catch(e){}
 
+const gtext=g=>{const x=((st.data&&st.data.groups)||{})[g]||{};return MENUS.filter(m=>x[m]).map(m=>`${m} ${x[m]}`).join(" · ")||"없음"};
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2800)}
 
 async function load(date,quiet){
@@ -116,12 +121,9 @@ function render(){
   const s=$("#status");s.textContent=msg;s.classList.toggle("off",d.locked);
   const memo=$("#memo");memo.hidden=!d.memo;memo.textContent=d.memo||"";
   $("#menuSec").innerHTML=`<h2>${d.date===d.today?"오늘":fmt(d.date).replace(/ \(.\)/,"")} 메뉴</h2>`+menuHtml(d.menu,d.menuUrl);
-  const lk=d.locked,ex=d.extras||{};
-  $("#gWrap").hidden=false;
-  $("#ex").innerHTML=["6찬","7찬","샐러드"].map(m=>`<div class="exr ${CLS[m]}"><b>${m}</b><button data-ex="${m}" data-d="-1" aria-label="${m} 손님 줄이기" ${lk||!ex[m]?"disabled":""}>−</button><output>${+ex[m]||0}</output><button data-ex="${m}" data-d="1" aria-label="${m} 손님 늘리기" ${lk?"disabled":""}>+</button></div>`).join("");
   if(!d.people.length){$("#board").innerHTML=`<p class="hint">아직 직원 명단이 없어요. 관리자에게 말해 주세요.</p>`;return}
   const list=[...d.people].sort((a,z)=>(z.id===st.me)-(a.id===st.me));
-  $("#board").innerHTML=list.map(p=>`<button class="p ${CLS[p.v]}${p.changed?" chg":""}" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}${p.id===st.me?'<i class="me">나</i>':""}</span><span class="v">${esc(p.v)}</span>${p.changed?'<span class="tag">변경</span>':""}</button>`).join("");
+  $("#board").innerHTML=list.map(p=>`<button class="p ${CLS[p.v]}${p.changed?" chg":""}" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}${p.id===st.me?'<i class="me">나</i>':""}</span><span class="v">${esc(p.v)}</span>${p.changed?'<span class="tag">변경</span>':""}</button>`).join("")+GROUPS.map(g=>{const t=gtext(g);return `<button class="p grp${t==="없음"?" mx":""}" data-g="${g}"><span class="nm">${g}</span><span class="v">${t}</span></button>`}).join("");
 }
 
 const ov=$("#ov"),sh=$("#sh");
@@ -143,6 +145,20 @@ function open(id){
   $("#cls").onclick=close;
 }
 
+function openGroup(g){
+  const draw=()=>{
+    const x=(st.data.groups||{})[g]||{},can=!st.data.locked;
+    sh.innerHTML=`<h3>${g}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 회사 부담</p>${can?"":'<p class="warn">마감되어 관리자만 바꿀 수 있어요.</p>'}<div style="margin:12px 0">${MENUS.map(m=>`<div class="gl ${CLS[m]}"><b>${m}</b><button data-m="${m}" data-d="-1" aria-label="${m} 줄이기" ${!can||!x[m]?"disabled":""}>−</button><output>${+x[m]||0}</output><button data-m="${m}" data-d="1" aria-label="${m} 늘리기" ${can?"":"disabled"}>+</button></div>`).join("")}</div><div class="row"><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
+    $("#cls").onclick=close;
+    sh.querySelectorAll("button[data-m]").forEach(b=>b.onclick=async()=>{
+      if(st.busy)return;st.busy=true;sh.classList.add("busy");
+      try{st.data.groups=await run("addGuest",st.date,b.dataset.m,+b.dataset.d,g);}catch(e){toast(e.message||String(e))}
+      st.busy=false;sh.classList.remove("busy");draw();render();
+    });
+  };
+  draw();ov.classList.add("on");
+}
+
 async function apply(p,v){
   if(st.busy)return;st.busy=true;sh.classList.add("busy");
   const until=$("#rg").checked?$("#rgTo").value:"";
@@ -153,13 +169,7 @@ async function apply(p,v){
   st.busy=false;
 }
 
-$("#board").addEventListener("click",e=>{const b=e.target.closest(".p");if(b)open(b.dataset.id)});
-$("#ex").addEventListener("click",async e=>{
-  const b=e.target.closest("button[data-ex]");if(!b||st.busy)return;st.busy=true;
-  try{await run("addGuest",st.date,b.dataset.ex,+b.dataset.d);await load(st.date,true)}
-  catch(err){toast(err.message||String(err))}
-  st.busy=false;
-});
+$("#board").addEventListener("click",e=>{const b=e.target.closest(".p");if(!b)return;if(b.dataset.g)openGroup(b.dataset.g);else open(b.dataset.id)});
 $("#prev").onclick=()=>st.date&&load(shift(st.date,-1));
 $("#next").onclick=()=>st.date&&load(shift(st.date,1));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&st.date&&!ov.classList.contains("on"))load(st.date,true)});
