@@ -90,6 +90,9 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
 .mt td.sm{font-weight:700}
 .mt tfoot td{background:#fbf3e6;font-weight:700}.mt td.amt{font-weight:400;font-size:12px}
 .msum{font-size:14px;margin:8px 2px 0}
+.sth{font-size:16px;margin:18px 0 8px}
+.mt.st{width:auto;min-width:100%}.mt.st td.nm{text-align:left}.mt.st td.amt{text-align:right;font-size:13px}
+.mt.st tr.sub td{background:#fbf3e6;font-weight:700}.mt.st tr.all td{background:#f3e3c7;font-weight:700}
 .seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
 .seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--ink);color:#fff}
@@ -303,6 +306,15 @@ function monCalc(R){
   const sum=f=>cols.filter(f).reduce((a,n)=>a+amt[n],0),sumN=f=>cols.filter(f).reduce((a,n)=>a+tot[n],0);
   return {cols,tot,amt,cnt,last,co:{n:sumN(isCo),a:sum(isCo)},me:{n:sumN(n=>!isCo(n)),a:sum(n=>!isCo(n))},isCo};
 }
+/* 정산표: [{n, c:{6찬,7찬,샐러드}, t, a, cls}] — 개인 → 개인 합계 → 회사 → 회사 합계 → 전체 */
+function monSettle(R,K){
+  const rows=[],line=(n,list,cls)=>{const c={"6찬":0,"7찬":0,"샐러드":0};let t=0,a=0;list.forEach(x=>{MENUS.forEach(m=>c[m]+=K.cnt[x][m]);t+=K.tot[x];a+=K.amt[x]});rows.push({n,c,t,a,cls})};
+  const me=K.cols.filter(n=>!K.isCo(n)),co=K.cols.filter(n=>K.isCo(n));
+  me.forEach(n=>line(n,[n],""));line("개인 부담 합계",me,"sub");
+  co.forEach(n=>line(n+" (회사)",[n],""));line("회사 부담 합계",co,"sub");
+  line("전체",K.cols,"all");
+  return rows;
+}
 function monRender(){
   const R=mon.data,[y,m]=mon.ym.split("-").map(Number);
   $("#mTitle").textContent=`${y}년 ${m}월`;
@@ -317,7 +329,9 @@ function monRender(){
   const foot=`<tr class="ft"><td>개수</td>${cols.map(n=>`<td>${K.tot[n]||""}</td>`).join("")}<td>${cols.reduce((a,n)=>a+K.tot[n],0)||""}</td></tr>
   <tr class="ft"><td>금액</td>${cols.map(n=>`<td class="amt">${K.amt[n]?won(K.amt[n]):""}</td>`).join("")}<td class="amt">${won(cols.reduce((a,n)=>a+K.amt[n],0))}</td></tr>`;
   $("#mBody").innerHTML=`<div class="mscroll"><table class="mt"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
-  <p class="msum">${K.last?`확정 ${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지`:"아직 확정된 날이 없어요"} · 개인 부담 ${K.me.n}개 ${won(K.me.a)}원 · 회사 부담(${esc([...R.company.filter(n=>!R.groups.includes(n)),...R.groups].join("·"))}) ${K.co.n}개 ${won(K.co.a)}원</p>`;
+  <p class="msum">${K.last?`확정 ${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지`:"아직 확정된 날이 없어요"} · 개인 부담 ${K.me.n}개 ${won(K.me.a)}원 · 회사 부담(${esc([...R.company.filter(n=>!R.groups.includes(n)),...R.groups].join("·"))}) ${K.co.n}개 ${won(K.co.a)}원</p>
+  <h3 class="sth">직원별 정산 <span class="hint">${K.last?`(${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지 확정분)`:"(확정된 날 없음)"}</span></h3>
+  <div class="mscroll"><table class="mt st"><thead><tr><th>이름</th>${MENUS.map(m=>`<th>${m}</th>`).join("")}<th>개수</th><th>금액</th></tr></thead><tbody>${monSettle(R,K).map(r=>`<tr class="${r.cls}"><td class="nm">${esc(r.n)}</td>${MENUS.map(m=>`<td>${r.c[m]||""}</td>`).join("")}<td>${r.t||"-"}</td><td class="amt">${r.t?won(r.a):"-"}</td></tr>`).join("")}</tbody></table></div>`;
   $("#mSave").disabled=false;
 }
 async function monLoad(ym){
@@ -335,8 +349,9 @@ $("#mSave").onclick=()=>{
   const K=monCalc(R),cols=K.cols,[y,m]=mon.ym.split("-").map(Number),DOWS="일월화수목금토";
   const S=2,F='"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif';
   const wD=84,wC=Math.max(52,...cols.map(n=>n.length*15+16)),wG=74,wT=50,rh=26,hh=32,top=66;
-  const W=wD+cols.reduce((a,n)=>a+(R.groups.includes(n)?wG:wC),0)+wT+24;
-  const H=top+hh+R.days.length*rh+2*rh+56;
+  const W=Math.max(wD+cols.reduce((a,n)=>a+(R.groups.includes(n)?wG:wC),0)+wT+24,520);
+  const SR=monSettle(R,K),sTop=top+hh+R.days.length*rh+2*rh+44,sW=[150,60,60,60,60,100];
+  const H=Math.max(sTop+60+(SR.length+1)*rh+24,0);
   const cv=document.createElement("canvas");cv.width=W*S;cv.height=H*S;
   const g=cv.getContext("2d");g.scale(S,S);g.fillStyle="#fff";g.fillRect(0,0,W,H);
   g.fillStyle="#1d2620";g.textBaseline="middle";g.textAlign="center";
@@ -361,6 +376,20 @@ $("#mSave").onclick=()=>{
   row(yy,rh,[{t:"금액"},...cols.map(n=>({t:K.amt[n]?won(K.amt[n]):""})),{t:won(cols.reduce((a,n)=>a+K.amt[n],0))}],{bg:"#fbf3e6",size:12});yy+=rh;
   g.textAlign="left";g.fillStyle="#1d2620";g.font=`13px ${F}`;
   g.fillText(`${K.last?`확정 ${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지`:"확정된 날 없음"} · 개인 부담 ${K.me.n}개 ${won(K.me.a)}원 · 회사 부담 ${K.co.n}개 ${won(K.co.a)}원`,14,yy+24);
+  // 직원별 정산표
+  g.font=`700 16px ${F}`;g.fillText(`직원별 정산${K.last?` (${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지 확정분)`:""}`,14,sTop+20);
+  const xs2=[12];sW.forEach(w=>xs2.push(xs2[xs2.length-1]+w));
+  const row2=(y2,cells,opt={})=>{
+    if(opt.bg){g.fillStyle=opt.bg;g.fillRect(xs2[0],y2,xs2[xs2.length-1]-xs2[0],rh)}
+    cells.forEach((t,i)=>{g.fillStyle=opt.color||"#1d2620";g.font=`${opt.bold?"700 ":""}13px ${F}`;g.textAlign=i===0?"left":i===cells.length-1?"right":"center";
+      const x=i===0?xs2[i]+8:i===cells.length-1?xs2[i+1]-8:(xs2[i]+xs2[i+1])/2;g.fillText(t,x,y2+rh/2,xs2[i+1]-xs2[i]-10)});
+    g.strokeStyle="#d8d2c4";g.strokeRect(xs2[0]+.5,y2+.5,xs2[xs2.length-1]-xs2[0],rh);
+    xs2.slice(1,-1).forEach(x=>{g.beginPath();g.moveTo(x+.5,y2);g.lineTo(x+.5,y2+rh);g.stroke()});
+  };
+  let y2=sTop+36;
+  row2(y2,["이름",...MENUS,"개수","금액"],{bg:"#1f5d45",color:"#fff",bold:true});y2+=rh;
+  SR.forEach(r=>{row2(y2,[r.n,...MENUS.map(m=>r.c[m]?String(r.c[m]):""),r.t?String(r.t):"-",r.t?won(r.a)+"원":"-"],{bg:r.cls==="all"?"#f3e3c7":r.cls==="sub"?"#fbf3e6":"",bold:!!r.cls});y2+=rh});
+  g.textAlign="left";
   cv.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`식사현황_${mon.ym}.png`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast("이미지를 저장했어요")},"image/png");
 };
 $("#prev").onclick=()=>load(shift(st.date,-1));
