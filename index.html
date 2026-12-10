@@ -40,9 +40,6 @@ h2{font-size:17px;margin:20px 0 8px}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
 .opt{min-height:62px;border-radius:14px;border:2px solid var(--line);background:none;font-size:19px;font-weight:700;color:var(--c)}
 .opt.sel{background:var(--c);color:#fff;border-color:var(--c)}
-.rng{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;padding:12px;border-radius:12px;background:var(--bg)}
-.rng input[type=checkbox]{width:22px;height:22px}
-.rng input[type=date]{font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;padding:0 14px}
 .warn{color:var(--acc);font-weight:600;font-size:14px;margin:8px 0 0}
@@ -61,6 +58,20 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
 .gl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .gl b{flex:1;font-size:18px;color:var(--c)}.gl output{min-width:2ch;text-align:center;font-weight:700;font-size:20px}
 .gl button{width:48px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:none;font-size:22px}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--ink);color:#fff}
+.calh{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;font-size:17px}
+.calh button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cal .wd{text-align:center;font-size:13px;color:var(--mute)}
+.cd{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-weight:600;padding:2px}
+.cd small{font-size:11px;font-weight:700;color:var(--c);min-height:1.2em;line-height:1.2}
+.cd.td{border-color:var(--acc)}
+.cd.sel{background:var(--ink);color:#fff;border-color:var(--ink)}.cd.sel small{color:#fff}
+.opts.c5{grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 6px}.opts.c5 .opt{min-height:48px;font-size:15px;padding:0 2px}
+.sum{min-height:1.5em;font-size:14px;margin:4px 2px 0;font-weight:600}
+.btn.pri{background:var(--lid);color:#fff;border-color:var(--lid);font-weight:700}
 </style></head><body>
 <header class="top"><div class="wrap dnav">
   <button id="prev" aria-label="이전 근무일">‹</button>
@@ -150,18 +161,64 @@ const close=()=>{ov.classList.remove("on");sh.innerHTML="";st.redraw=null};
 ov.addEventListener("click",e=>{if(e.target===ov)close()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 
+const md=s=>{const [,m,d]=ymd(s);return `${m}/${d}`};
+const mdw=s=>{const [y,m,d]=ymd(s);return `${m}/${d}(${DOW[new Date(Date.UTC(y,m-1,d)).getUTCDay()]})`};
+
 function open(id){
   const p=st.data.people.find(x=>x.id===id);if(!p)return;
-  const can=!st.data.locked;
-  sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 기본 ${esc(p.def)}</p>
+  const can=!st.data.locked;let mode="keep";
+  const draw=()=>{
+    sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 기본 ${esc(p.def)}</p>
   ${can?"":'<p class="warn">마감되어 관리자만 바꿀 수 있어요.</p>'}
+  <div class="seg" role="radiogroup" aria-label="적용 범위"><button role="radio" aria-checked="${mode==="keep"}" class="${mode==="keep"?"on":""}" data-k="keep" ${can?"":"disabled"}>${md(st.date)}부터 계속</button><button role="radio" aria-checked="${mode==="once"}" class="${mode==="once"?"on":""}" data-k="once" ${can?"":"disabled"}>${md(st.date)} 하루만</button></div>
+  <p class="hint" style="margin:6px 2px 0">${mode==="keep"?"고른 메뉴가 기본이 돼서 다음 날에도 그대로 유지돼요.":"이날만 바뀌고, 다음 날은 기본 메뉴로 돌아가요."}</p>
   <div class="opts">${VALS.map(o=>`<button class="opt ${CLS[o]}${o===p.v?" sel":""}" data-v="${o}" ${can?"":"disabled"}>${o}</button>`).join("")}</div>
-  <div class="rng"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rg" ${can?"":"disabled"}> 여러 날 같이 적용 (연차 등)</label><span>~</span><input type="date" id="rgTo" min="${st.date}" value="${shift(st.date,1)}" ${can?"":"disabled"}><span class="hint">주말 제외</span></div>
-  <div class="row"><button class="btn" id="setMe">${st.me===p.id?"나로 설정 해제":"나로 설정"}</button><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
-  ov.classList.add("on");
-  sh.querySelectorAll(".opt").forEach(b=>b.onclick=()=>apply(p,b.dataset.v));
-  $("#setMe").onclick=()=>{st.me=st.me===p.id?null:p.id;try{st.me?localStorage.setItem("lunch-me",st.me):localStorage.removeItem("lunch-me")}catch(e){}close();render()};
-  $("#cls").onclick=close;
+  <div class="row"><button class="btn" id="cal">연차·미리 바꾸기</button><button class="btn" id="setMe">${st.me===p.id?"나로 설정 해제":"나로 설정"}</button><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
+    sh.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.k;draw()});
+    sh.querySelectorAll(".opt").forEach(b=>b.onclick=()=>apply(p,b.dataset.v,mode));
+    $("#cal").onclick=()=>openCal(p);
+    $("#setMe").onclick=()=>{st.me=st.me===p.id?null:p.id;try{st.me?localStorage.setItem("lunch-me",st.me):localStorage.removeItem("lunch-me")}catch(e){}close();render()};
+    $("#cls").onclick=close;
+  };
+  st.redraw=null;draw();ov.classList.add("on");
+}
+
+/* 연차·미리 바꾸기: 날짜 여러 개 골라서 한 번에 */
+function openCal(p){
+  const d=st.data,today=d.today,cut=(d.cutoff||"09:00").split(":").map(Number);
+  const now=new Date(),pastCut=now.getHours()*60+now.getMinutes()>=cut[0]*60+cut[1];
+  const can=s=>s>today||(s===today&&!pastCut);
+  let [y,m]=ymd(today);const y0=y,m0=m;
+  const sel=new Set(),marks={};let cv=null,loaded=false,gen=0;
+  const ALL=[...VALS,"기본"];
+  const draw=()=>{
+    const first=Date.UTC(y,m-1,1),days=new Date(Date.UTC(y,m,0)).getUTCDate();
+    let cells="",started=false;
+    for(let i=1;i<=days;i++){
+      const t=Date.UTC(y,m-1,i),w=new Date(t).getUTCDay();if(w===0||w===6)continue;
+      if(!started){cells+='<span></span>'.repeat(w-1);started=true}
+      const s=new Date(t).toISOString().slice(0,10),mk=marks[s];
+      cells+=`<button class="cd${sel.has(s)?" sel":""}${s===today?" td":""}${mk?" "+CLS[mk]:""}" data-d="${s}" ${can(s)?"":"disabled"} aria-pressed="${sel.has(s)}" aria-label="${mdw(s)}${mk?" "+mk:""}"><span>${i}</span><small>${mk?esc(mk):""}</small></button>`;
+    }
+    const list=[...sel].sort();
+    const sum=list.length?`${list.map(mdw).join(", ")} → ${cv?(cv==="기본"?"기본("+esc(p.def)+")으로 되돌리기":cv):"메뉴를 골라 주세요"}`:"날짜를 눌러서 골라 주세요. 여러 개 고를 수 있어요.";
+    sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">연차·미리 바꾸기 · 고른 날만 바뀌고 기본 메뉴는 그대로예요</p>
+  <div class="calh"><button id="pm" aria-label="이전 달" ${y===y0&&m===m0?"disabled":""}>‹</button><b>${y}년 ${m}월</b><button id="nm" aria-label="다음 달" ${(y-y0)*12+m-m0>=3?"disabled":""}>›</button></div>
+  <div class="cal">${"월화수목금".split("").map(w=>`<span class="wd">${w}</span>`).join("")}${cells}</div>
+  <p class="hint" style="margin:6px 2px 0">${loaded?"작은 글씨는 미리 바꿔둔 메뉴예요.":"바꿔둔 날 불러오는 중…"}</p>
+  <div class="opts c5">${ALL.map(o=>`<button class="opt ${o==="기본"?"mx":CLS[o]}${o===cv?" sel":""}" data-v="${o}">${o==="기본"?"되돌리기":o}</button>`).join("")}</div>
+  <p class="sum">${sum}</p>
+  <div class="row"><button class="btn" id="back">뒤로</button><button class="btn pri" id="go" style="margin-left:auto" ${list.length&&cv?"":"disabled"}>${list.length?list.length+"일 ":""}적용</button></div>`;
+    sh.querySelectorAll(".cd").forEach(b=>b.onclick=()=>{const s=b.dataset.d;sel.has(s)?sel.delete(s):sel.add(s);draw()});
+    sh.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{cv=b.dataset.v;draw()});
+    $("#pm").onclick=()=>{m--;if(m<1){m=12;y--}draw()};
+    $("#nm").onclick=()=>{m++;if(m>12){m=1;y++}draw()};
+    $("#back").onclick=()=>{gen++;open(p.id)};
+    $("#go").onclick=()=>{gen++;applyDates(p,[...sel].sort(),cv)};
+  };
+  const my=++gen;
+  run("getMarks",p.id).then(r=>{if(my!==gen||!ov.classList.contains("on"))return;(r||[]).forEach(x=>marks[x.d]=x.v);loaded=true;draw()}).catch(()=>{if(my!==gen)return;loaded=true;draw()});
+  draw();
 }
 
 function openGroup(g){
@@ -183,19 +240,36 @@ function openGroup(g){
   st.redraw=draw;draw();ov.classList.add("on");
 }
 
-async function apply(p,v){
-  const until=$("#rg").checked?$("#rgTo").value:"";
+async function apply(p,v,mode){
   close();
-  if(v===p.v&&!until)return;
-  const old=p.v,date=st.date;
-  p.v=v;p.changed=v!==p.def;render();begin();
+  if(v===p.v&&(mode==="once"||v===p.def))return;
+  const old={v:p.v,def:p.def,changed:p.changed},date=st.date;
+  if(mode==="keep"){p.def=v;p.v=v;p.changed=false}else{p.v=v;p.changed=v!==p.def}
+  render();begin();
   let fresh=null;
   try{
-    const r=await run("setPick",date,p.id,v,st.me||"",until);
+    const r=await run("setPick",date,p.id,v,st.me||"",{mode});
     if(r.day)fresh=()=>{st.data=r.day};
-    toast(`${p.name} · ${v} 저장됨${r.n>1?` (${r.n}일 적용)`:""}`);
+    toast(mode==="keep"?`${p.name} · ${md(date)}부터 ${v} 저장됨`:`${p.name} · ${md(date)} 하루만 ${v} 저장됨`);
   }catch(e){
-    if(st.date===date&&p.v===v){p.v=old;p.changed=old!==p.def;render()}
+    if(st.date===date&&p.v===v){Object.assign(p,old);render()}
+    toast("저장 못 했어요: "+(e.message||String(e)));
+  }
+  end(date,fresh);
+}
+
+async function applyDates(p,dates,v){
+  close();
+  const date=st.date,hit=dates.includes(date),old={v:p.v,changed:p.changed};
+  if(hit){p.v=v==="기본"?p.def:v;p.changed=p.v!==p.def;render()}
+  begin();
+  let fresh=null;
+  try{
+    const r=await run("setPick",date,p.id,v,st.me||"",{dates});
+    if(r.day)fresh=()=>{st.data=r.day};
+    toast(`${p.name} · ${r.n}일 ${v==="기본"?"되돌림":v} 저장됨${r.skipped?` (마감된 ${r.skipped}일 제외)`:""}`);
+  }catch(e){
+    if(hit&&st.date===date){Object.assign(p,old);render()}
     toast("저장 못 했어요: "+(e.message||String(e)));
   }
   end(date,fresh);

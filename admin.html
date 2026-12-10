@@ -74,6 +74,9 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
 @media (prefers-reduced-motion:reduce){body.stale .top::after,body.saving .top::after{animation:none;left:0;width:100%;opacity:.35}}
 #gate{padding:40px 16px;text-align:center}
 @media(max-width:420px){.sum{padding:8px}.sum span{font-size:13px}}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--ink);color:#fff}
 </style></head><body>
 <div id="gate" class="hint">관리자 키 확인 중…</div>
 <div id="app" hidden>
@@ -181,7 +184,7 @@ function render(){
   $("#board").innerHTML=d.people.length?d.people.map(p=>`<button class="p ${CLS[p.v]}${p.changed?" chg":""}" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><span class="v">${esc(p.v)}</span>${p.changed?'<span class="tag">변경</span>':""}</button>`).join("")+GROUPS.map(g=>{const t=gtext(g);return `<button class="p grp${t==="없음"?" mx":""}" data-g="${g}"><span class="nm">${g}</span><span class="v">${t}</span></button>`}).join(""):`<p class="hint">아래 '직원 명단'에서 직원을 등록해 주세요.</p>`;
   $("#logWrap").hidden=!d.log.length;
   $("#log").innerHTML=d.log.map(l=>`<li><b>${esc(l.name)}</b> → ${esc(l.v)}${l.by?` <span class="hint">(${esc(l.by)} 변경)</span>`:""}<time>${esc(l.at)}</time></li>`).join("");
-  if(!st.draft){$("#cut").value=d.cutoff;st.draft=d.people.map(p=>({id:p.id,name:p.name,def:p.def}));drawPeople();if(!d.people.length)$("#cfg").open=true}
+  if(!st.draft){$("#cut").value=d.cutoff;st.draft=d.people.map(p=>({id:p.id,name:p.name,def:p.defNow||p.def,base:p.defNow||p.def}));drawPeople();if(!d.people.length)$("#cfg").open=true}
 }
 
 function drawPeople(){
@@ -192,7 +195,8 @@ $("#pls").addEventListener("change",e=>{const el=e.target;if(el.dataset.f)st.dra
 $("#pls").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b){st.draft.splice(+b.dataset.del,1);drawPeople()}});
 $("#addP").onclick=()=>{st.draft.push({id:"",name:"",def:"6찬"});drawPeople();const ins=document.querySelectorAll('#pls [data-f="name"]');ins[ins.length-1]?.focus()};
 $("#saveP").onclick=async()=>{
-  const list=st.draft.filter(p=>String(p.name).trim());
+  // 기본 신청은 이 화면에서 바꾼 사람만 보냄(그사이 신청 화면에서 바뀐 값을 덮어쓰지 않도록)
+  const list=st.draft.filter(p=>String(p.name).trim()).map(p=>({id:p.id,name:p.name,def:p.id&&p.def===p.base?"":p.def}));
   try{const n=await run("adminSavePeople",st.key,list);toast(`명단 저장 (${n}명)`);st.draft=null;await load(st.date)}catch(e){toast(e.message||String(e))}
 };
 $("#saveCut").onclick=async()=>{try{await run("adminSaveCutoff",st.key,$("#cut").value);toast("마감 시각 저장");await load(st.date)}catch(e){toast(e.message||String(e))}};
@@ -214,19 +218,27 @@ $("#board").addEventListener("click",e=>{
   const b=e.target.closest(".p");if(!b)return;
   if(b.dataset.g){openGroup(b.dataset.g);return}
   const p=st.data.people.find(x=>x.id===b.dataset.id);if(!p)return;
+  const md=s=>{const [,m,d]=s.split("-").map(Number);return `${m}/${d}`};
+  let mode="keep";
+  const draw=()=>{
   sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 기본 ${esc(p.def)}</p>
+  <div class="seg" role="radiogroup" aria-label="적용 범위"><button role="radio" aria-checked="${mode==="keep"}" class="${mode==="keep"?"on":""}" data-k="keep">${md(st.date)}부터 계속</button><button role="radio" aria-checked="${mode==="once"}" class="${mode==="once"?"on":""}" data-k="once">${md(st.date)} 하루만</button></div>
   <div class="opts">${VALS.map(o=>`<button class="opt ${CLS[o]}${o===p.v?" sel":""}" data-v="${o}">${o}</button>`).join("")}</div>
   <div class="row"><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
-  ov.classList.add("on");$("#cls").onclick=close;
+  $("#cls").onclick=close;
+  sh.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.k;draw()});
   sh.querySelectorAll(".opt").forEach(o=>o.onclick=async()=>{
-    const v=o.dataset.v,old=p.v,date=st.date;
-    close();if(v===old)return;
-    p.v=v;p.changed=v!==p.def;recount(st.data);render();begin();
+    const v=o.dataset.v,old={v:p.v,def:p.def,changed:p.changed},date=st.date,mo=mode;
+    close();if(v===p.v&&(mo==="once"||v===p.def))return;
+    if(mo==="keep"){p.def=v;p.v=v;p.changed=false}else{p.v=v;p.changed=v!==p.def}
+    recount(st.data);render();begin();
     let fresh=null;
-    try{const r=await run("adminSetPick",st.key,date,p.id,v);if(r.day)fresh=()=>{st.data=r.day};toast(`${p.name} · ${v} 저장됨`)}
-    catch(err){if(st.date===date&&p.v===v){p.v=old;p.changed=old!==p.def;recount(st.data);render()}toast("저장 못 했어요: "+(err.message||String(err)))}
+    try{const r=await run("adminSetPick",st.key,date,p.id,v,mo);if(r.day)fresh=()=>{st.data=r.day};toast(mo==="keep"?`${p.name} · ${md(date)}부터 ${v} 저장됨`:`${p.name} · ${md(date)} 하루만 ${v} 저장됨`)}
+    catch(err){if(st.date===date&&p.v===v){Object.assign(p,old);recount(st.data);render()}toast("저장 못 했어요: "+(err.message||String(err)))}
     end(date,fresh);
   });
+  };
+  draw();ov.classList.add("on");
 });
 
 function openGroup(g){
