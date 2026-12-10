@@ -77,6 +77,19 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
 @media (prefers-reduced-motion:reduce){body.stale .top::after,body.saving .top::after{animation:none;left:0;width:100%;opacity:.35}}
 #gate{padding:40px 16px;text-align:center}
 @media(max-width:420px){.sum{padding:8px}.sum span{font-size:13px}}
+.mnav{display:flex;align-items:center;gap:8px;margin-top:10px}
+.mnav b{min-width:7em;text-align:center}
+.mscroll{overflow-x:auto;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.mt{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
+.mt th,.mt td{border:1px solid var(--line);padding:3px 6px;text-align:center}
+.mt thead th{background:var(--lid);color:#fff;position:sticky;top:0}
+.mt td.dt{text-align:left;font-variant-numeric:tabular-nums}
+.mt td.m6{background:#e3efe8}.mt td.m7{background:#e2e9f4}.mt td.ms{background:#eaf1df}.mt td.mx{background:none}
+.mt tr.we td{background:#efede6}
+.mt tr.pl td{color:#a9aea9;background:none}
+.mt td.sm{font-weight:700}
+.mt tfoot td{background:#fbf3e6;font-weight:700}.mt td.amt{font-weight:400;font-size:12px}
+.msum{font-size:14px;margin:8px 2px 0}
 .seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
 .seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--ink);color:#fff}
@@ -96,6 +109,11 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
   <h2>신청 현황 <span class="hint">· 마감 후에도 여기서는 바꿀 수 있어요</span></h2>
   <div class="grid" id="board"></div>
   <div id="logWrap" hidden><h2>이날 변경 내역</h2><ul class="log" id="log"></ul></div>
+  <details id="mon"><summary>월별 현황 · 이미지 저장</summary>
+    <div class="mnav"><button class="btn" id="mPrev" aria-label="이전 달">‹</button><b id="mTitle"></b><button class="btn" id="mNext" aria-label="다음 달">›</button><button class="btn pri" id="mSave" style="margin-left:auto" disabled>이미지로 저장</button></div>
+    <p class="hint" style="margin:4px 0 8px">6·7·샐 = 메뉴. 흐린 줄은 아직 확정 전(예정)이라 합계에서 빠져요.</p>
+    <div class="mwrap" id="mBody"><p class="hint">불러오는 중…</p></div>
+  </details>
   <details id="cfg"><summary>직원 명단 · 마감 시각</summary>
     <p class="hint">기본 신청은 매일 그대로 주문되는 메뉴예요. 저장하면 바로 반영돼요.</p>
     <div id="pls"></div>
@@ -265,6 +283,86 @@ function openGroup(g){
   };
   st.redraw=draw;draw();ov.classList.add("on");
 }
+
+/* ---------- 월별 현황 ---------- */
+const AB={"6찬":"6","7찬":"7","샐러드":"샐"};
+const mon={ym:"",data:null,seq:0};
+const won=n=>n.toLocaleString("ko-KR");
+function cellText(c,group){
+  if(!c)return "";
+  const ks=MENUS.filter(m=>c[m]);
+  if(!group)return ks.map(m=>AB[m]).join(",");
+  return ks.map(m=>`${AB[m]}×${c[m]}`).join(" ");
+}
+function monCalc(R){
+  const cols=[...R.names,...R.groups];
+  const tot={},amt={},cnt={};cols.forEach(n=>{tot[n]=0;amt[n]=0;cnt[n]={"6찬":0,"7찬":0,"샐러드":0}});
+  let last="";
+  R.days.forEach(x=>{if(x.st!=="done")return;last=x.d;cols.forEach(n=>{const c=x.cells[n];if(!c)return;MENUS.forEach(m=>{if(c[m]){cnt[n][m]+=c[m];tot[n]+=c[m]}});amt[n]+=(x.amt||{})[n]||0})});
+  const isCo=n=>R.groups.includes(n)||R.company.includes(n);
+  const sum=f=>cols.filter(f).reduce((a,n)=>a+amt[n],0),sumN=f=>cols.filter(f).reduce((a,n)=>a+tot[n],0);
+  return {cols,tot,amt,cnt,last,co:{n:sumN(isCo),a:sum(isCo)},me:{n:sumN(n=>!isCo(n)),a:sum(n=>!isCo(n))},isCo};
+}
+function monRender(){
+  const R=mon.data,[y,m]=mon.ym.split("-").map(Number);
+  $("#mTitle").textContent=`${y}년 ${m}월`;
+  if(!R){return}
+  const K=monCalc(R),cols=K.cols;
+  const dayTot=x=>cols.reduce((a,n)=>a+MENUS.reduce((b,mm)=>b+((x.cells[n]||{})[mm]||0),0),0);
+  const DOWS="일월화수목금토";
+  const head=`<tr><th>날짜</th>${cols.map(n=>`<th class="${R.groups.includes(n)?"g":""}">${esc(n)}</th>`).join("")}<th>합계</th></tr>`;
+  const body=R.days.map(x=>{const [,mm,dd]=x.d.split("-").map(Number),w=new Date(Date.UTC(y,mm-1,dd)).getUTCDay();
+    const t=dayTot(x);
+    return `<tr class="${x.wk?"":"we"} ${x.st==="plan"?"pl":""}"><td class="dt">${mm}/${dd} (${DOWS[w]})</td>${cols.map(n=>{const c=x.cells[n],g=R.groups.includes(n),k=c&&MENUS.find(mm2=>c[mm2]);return `<td class="${k?CLS[k]:""}">${esc(cellText(c,g))}</td>`}).join("")}<td class="sm">${t||""}</td></tr>`}).join("");
+  const foot=`<tr class="ft"><td>개수</td>${cols.map(n=>`<td>${K.tot[n]||""}</td>`).join("")}<td>${cols.reduce((a,n)=>a+K.tot[n],0)||""}</td></tr>
+  <tr class="ft"><td>금액</td>${cols.map(n=>`<td class="amt">${K.amt[n]?won(K.amt[n]):""}</td>`).join("")}<td class="amt">${won(cols.reduce((a,n)=>a+K.amt[n],0))}</td></tr>`;
+  $("#mBody").innerHTML=`<div class="mscroll"><table class="mt"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+  <p class="msum">${K.last?`확정 ${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지`:"아직 확정된 날이 없어요"} · 개인 부담 ${K.me.n}개 ${won(K.me.a)}원 · 회사 부담(${esc([...R.company.filter(n=>!R.groups.includes(n)),...R.groups].join("·"))}) ${K.co.n}개 ${won(K.co.a)}원</p>`;
+  $("#mSave").disabled=false;
+}
+async function monLoad(ym){
+  mon.ym=ym;mon.data=null;$("#mSave").disabled=true;monRender();$("#mBody").innerHTML='<p class="hint">불러오는 중…</p>';
+  const my=++mon.seq;
+  try{const R=await run("adminMonth",st.key,ym);if(my!==mon.seq)return;mon.data=R;monRender()}
+  catch(e){if(my===mon.seq)$("#mBody").innerHTML=`<p class="warn">불러오지 못했어요: ${esc(e.message||String(e))}</p>`}
+}
+const monShift=n=>{let [y,m]=mon.ym.split("-").map(Number);m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}monLoad(`${y}-${String(m).padStart(2,"0")}`)};
+$("#mon").addEventListener("toggle",()=>{if($("#mon").open&&!mon.ym)monLoad((st.data&&st.data.today||new Date().toISOString()).slice(0,7))});
+$("#mPrev").onclick=()=>monShift(-1);
+$("#mNext").onclick=()=>monShift(1);
+$("#mSave").onclick=()=>{
+  const R=mon.data;if(!R)return;
+  const K=monCalc(R),cols=K.cols,[y,m]=mon.ym.split("-").map(Number),DOWS="일월화수목금토";
+  const S=2,F='"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif';
+  const wD=84,wC=Math.max(52,...cols.map(n=>n.length*15+16)),wG=74,wT=50,rh=26,hh=32,top=66;
+  const W=wD+cols.reduce((a,n)=>a+(R.groups.includes(n)?wG:wC),0)+wT+24;
+  const H=top+hh+R.days.length*rh+2*rh+56;
+  const cv=document.createElement("canvas");cv.width=W*S;cv.height=H*S;
+  const g=cv.getContext("2d");g.scale(S,S);g.fillStyle="#fff";g.fillRect(0,0,W,H);
+  g.fillStyle="#1d2620";g.textBaseline="middle";g.textAlign="center";
+  g.font=`700 20px ${F}`;g.fillText(`< ${m}월 식사현황 >`,W/2,26);
+  g.font=`13px ${F}`;g.fillStyle="#6b736d";g.fillText(`${y}년 ${m}월 · 6·7·샐 = 메뉴 · 흐린 줄은 예정`,W/2,50);
+  const xs=[12];[wD,...cols.map(n=>R.groups.includes(n)?wG:wC),wT].forEach(w=>xs.push(xs[xs.length-1]+w));
+  const COL={"6찬":"#e3efe8","7찬":"#e2e9f4","샐러드":"#eaf1df"};
+  const row=(yy,h,cells,opt={})=>{
+    if(opt.bg){g.fillStyle=opt.bg;g.fillRect(xs[0],yy,xs[xs.length-1]-xs[0],h)}
+    cells.forEach((c,i)=>{if(c.bg){g.fillStyle=c.bg;g.fillRect(xs[i],yy,xs[i+1]-xs[i],h)}
+      g.fillStyle=opt.color||"#1d2620";g.font=`${opt.bold||c.bold?"700 ":""}${opt.size||13}px ${F}`;g.fillText(c.t,(xs[i]+xs[i+1])/2,yy+h/2,xs[i+1]-xs[i]-4)});
+    g.strokeStyle="#d8d2c4";g.lineWidth=1;g.strokeRect(xs[0]+.5,yy+.5,xs[xs.length-1]-xs[0],h);
+    xs.slice(1,-1).forEach(x=>{g.beginPath();g.moveTo(x+.5,yy);g.lineTo(x+.5,yy+h);g.stroke()});
+  };
+  let yy=top;
+  row(yy,hh,[{t:"날짜"},...cols.map(n=>({t:n})),{t:"합계"}],{bg:"#1f5d45",color:"#fff",bold:true});yy+=hh;
+  R.days.forEach(x=>{const [,mm,dd]=x.d.split("-").map(Number),w=new Date(Date.UTC(y,mm-1,dd)).getUTCDay();
+    const t=cols.reduce((a,n)=>a+MENUS.reduce((b,q)=>b+((x.cells[n]||{})[q]||0),0),0);
+    row(yy,rh,[{t:`${mm}/${dd} (${DOWS[w]})`},...cols.map(n=>{const c=x.cells[n],k=c&&MENUS.find(q=>c[q]);return {t:cellText(c,R.groups.includes(n)),bg:k&&x.st!=="plan"?COL[k]:""}}),{t:t?String(t):""}],
+      {bg:x.wk?"":"#efede6",color:x.st==="plan"?"#a9aea9":"#1d2620"});yy+=rh});
+  row(yy,rh,[{t:"개수"},...cols.map(n=>({t:K.tot[n]?String(K.tot[n]):""})),{t:String(cols.reduce((a,n)=>a+K.tot[n],0))}],{bg:"#fbf3e6",bold:true});yy+=rh;
+  row(yy,rh,[{t:"금액"},...cols.map(n=>({t:K.amt[n]?won(K.amt[n]):""})),{t:won(cols.reduce((a,n)=>a+K.amt[n],0))}],{bg:"#fbf3e6",size:12});yy+=rh;
+  g.textAlign="left";g.fillStyle="#1d2620";g.font=`13px ${F}`;
+  g.fillText(`${K.last?`확정 ${Number(K.last.slice(5,7))}/${Number(K.last.slice(8))}까지`:"확정된 날 없음"} · 개인 부담 ${K.me.n}개 ${won(K.me.a)}원 · 회사 부담 ${K.co.n}개 ${won(K.co.a)}원`,14,yy+24);
+  cv.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`식사현황_${mon.ym}.png`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast("이미지를 저장했어요")},"image/png");
+};
 $("#prev").onclick=()=>load(shift(st.date,-1));
 $("#next").onclick=()=>load(shift(st.date,1));
 $("#todayBtn").onclick=()=>load("");
