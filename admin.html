@@ -86,7 +86,7 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
 .mt td.dt{text-align:left;font-variant-numeric:tabular-nums}
 .mt td.m6{background:#e3efe8}.mt td.m7{background:#e2e9f4}.mt td.ms{background:#eaf1df}.mt td.mx{background:none}
 .mt tr.we td{background:#efede6}
-.mt tr.pl td{color:#a9aea9;background:none}
+.mt tr.fut td{color:#a9aea9;background:none}
 .mt td.sm{font-weight:700}
 .mt tfoot td{background:#fbf3e6;font-weight:700}.mt td.amt{font-weight:400;font-size:12px}
 .msum{font-size:14px;margin:8px 2px 0}
@@ -325,7 +325,7 @@ function monRender(){
   const head=`<tr><th>날짜</th>${cols.map(n=>`<th class="${R.groups.includes(n)?"g":""}">${esc(n)}</th>`).join("")}<th>합계</th></tr>`;
   const body=R.days.map(x=>{const [,mm,dd]=x.d.split("-").map(Number),w=new Date(Date.UTC(y,mm-1,dd)).getUTCDay();
     const t=dayTot(x);
-    return `<tr class="${x.wk?"":"we"} ${x.st==="plan"?"pl":""}"><td class="dt">${mm}/${dd} (${DOWS[w]})</td>${cols.map(n=>{const c=x.cells[n],g=R.groups.includes(n),k=c&&MENUS.find(mm2=>c[mm2]);return `<td class="${k?CLS[k]:""}">${esc(cellText(c,g))}</td>`}).join("")}<td class="sm">${t||""}</td></tr>`}).join("");
+    return `<tr class="${x.wk?"":"we"} ${x.st==="plan"?"fut":""}"><td class="dt">${mm}/${dd} (${DOWS[w]})</td>${cols.map(n=>{const c=x.cells[n],g=R.groups.includes(n),k=c&&MENUS.find(mm2=>c[mm2]);return `<td class="${k?CLS[k]:""}">${esc(cellText(c,g))}</td>`}).join("")}<td class="sm">${t||""}</td></tr>`}).join("");
   const foot=`<tr class="ft"><td>개수</td>${cols.map(n=>`<td>${K.tot[n]||""}</td>`).join("")}<td>${cols.reduce((a,n)=>a+K.tot[n],0)||""}</td></tr>
   <tr class="ft"><td>금액</td>${cols.map(n=>`<td class="amt">${K.amt[n]?won(K.amt[n]):""}</td>`).join("")}<td class="amt">${won(cols.reduce((a,n)=>a+K.amt[n],0))}</td></tr>`;
   $("#mBody").innerHTML=`<div class="mscroll"><table class="mt"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
