@@ -112,7 +112,7 @@ body.stale .top::after,body.saving .top::after{content:"";position:absolute;left
   <h1>도시락 관리</h1>
   <div class="dnav"><button id="prev" aria-label="이전 근무일">‹</button><div class="dmid"><div id="date"></div><span id="status"></span></div><button id="next" aria-label="다음 근무일">›</button></div>
   <div class="sums" id="sums"></div>
-  <div class="acts"><button class="hb" id="copyOrder">주문 문구 복사</button><button class="hb" id="copyLink">신청 링크 복사</button><button class="hb" id="todayBtn">오늘로</button></div>
+  <div class="acts"><button class="hb" id="copyOrder">주문 문구 복사</button><button class="hb" id="copyLink">신청 링크 복사</button><button class="hb" id="copyVendor">업체 링크 복사</button><button class="hb" id="todayBtn">오늘로</button></div>
 </div></header>
 <main class="wrap">
   <h2>메모 <span class="hint">· 신청 페이지 맨 위에 보여요</span></h2>
@@ -439,9 +439,10 @@ $("#next").onclick=()=>load(shift(st.date,1));
 $("#todayBtn").onclick=()=>load("");
 $("#copyOrder").onclick=()=>{
   const c=st.data.counts,total=MENUS.reduce((a,m)=>a+c[m],0);
-  copyText(`${short(st.date)} 도시락 주문: `+(MENUS.filter(m=>c[m]).map(m=>`${m} ${c[m]}개`).join(", ")||"없음")+` (총 ${total}개)`);
+  copyText(total?`${MENUS.filter(m=>c[m]).map(m=>`${m} ${c[m]}개`).join(", ")} (총 ${total}개) 입니다`:"주문 없습니다");
 };
 $("#copyLink").onclick=()=>copyText(new URL("./",location.href).href);
+$("#copyVendor").onclick=()=>{const k=st.data&&st.data.vendorKey;if(!k){toast("잠시 후 다시 눌러 주세요");return}copyText(new URL("./order.html?k="+k,location.href).href)};
 setInterval(()=>{if(!document.hidden&&st.date&&!ov.classList.contains("on")&&!st.busy&&!st.pending)load(st.date,true)},30000);
 
 (async()=>{

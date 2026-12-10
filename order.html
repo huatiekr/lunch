@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>도시락 주문 수량</title>
+<style>
+:root{--bg:#fbf8f1;--card:#fff;--ink:#1d2620;--mute:#6b736d;--line:#e6e0d2;--lid:#1f5d45;--acc:#e9791c;--m6:#1f6b4c;--m7:#2b579a;--ms:#5a8a1c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(24px,7vw,32px);margin:4px 0 2px;text-align:center}
+.st{display:block;width:max-content;margin:8px auto 18px;padding:4px 14px;border-radius:99px;font-weight:700;font-size:15px;background:#e8f1ec;color:var(--lid)}
+.st.wait{background:#fff1e3;color:#a4520c}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.n{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:14px 6px;text-align:center}
+.n b{display:block;font-size:clamp(40px,14vw,64px);line-height:1.1;color:var(--c)}
+.n span{font-size:17px;font-weight:700;color:var(--c)}
+.m6{--c:var(--m6)}.m7{--c:var(--m7)}.ms{--c:var(--ms)}
+.tot{margin-top:12px;background:var(--lid);color:#fff;border-radius:18px;padding:14px;text-align:center;font-size:22px;font-weight:700}
+.tot b{font-size:34px;margin:0 4px}
+.memo{margin-top:12px;background:#fff4e6;border-radius:14px;padding:12px 14px;font-weight:600}
+.hint{color:var(--mute);font-size:14px;text-align:center;margin-top:14px}
+.err{color:#b3261e;text-align:center;margin-top:40px}
+body.stale .wrap{opacity:.6}
+</style></head><body>
+<div class="wrap" id="app"><p class="hint">불러오는 중…</p></div>
+<script>
+{
+const API="https://script.google.com/macros/s/AKfycbzQQ0S0zt3UZplJzBlaqno-asEfcqtU2Tl8Zr9bMFYD7-pCvNP9ixLMQ_2s29v4LBpiKA/exec";
+const K=new URLSearchParams(location.search).get("k")||"";
+const CK="lunch-order-"+K;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DOW="일월화수목금토";
+const fmt=s=>{const [y,m,d]=s.split("-").map(Number);return `${m}월 ${d}일 (${DOW[new Date(Date.UTC(y,m-1,d)).getUTCDay()]})`};
+function render(d,when){
+  const label=d.date===d.today?"오늘":"다음 근무일";
+  $("#app").innerHTML=`<h1>${fmt(d.date)} 도시락</h1>
+  <span class="st ${d.locked?"":"wait"}">${d.locked?`✓ ${esc(d.cutoff)} 마감 · 확정`:`${esc(d.cutoff)} 마감 전 · 아직 바뀔 수 있어요`}</span>
+  <div class="nums"><div class="n m6"><b>${d.counts["6찬"]}</b><span>6찬</span></div><div class="n m7"><b>${d.counts["7찬"]}</b><span>7찬</span></div><div class="n ms"><b>${d.counts["샐러드"]}</b><span>샐러드</span></div></div>
+  <div class="tot">총<b>${d.total}</b>개</div>
+  ${d.memo?`<div class="memo">${esc(d.memo)}</div>`:""}
+  <p class="hint">${label} 주문 수량 · ${when}</p>`;
+}
+const stamp=()=>{const t=new Date();return `${t.getHours()}:${String(t.getMinutes()).padStart(2,"0")} 기준`};
+async function load(){
+  try{
+    const r=await fetch(API,{method:"POST",body:JSON.stringify({action:"vendorDay",args:[K]})}).then(r=>r.json());
+    if(!r.ok)throw new Error(r.error||"오류");
+    render(r.data,stamp());try{localStorage.setItem(CK,JSON.stringify(r.data))}catch(e){}
+    document.body.classList.remove("stale");
+  }catch(e){
+    if(!$(".tot"))$("#app").innerHTML=`<p class="err">불러오지 못했어요: ${esc(e.message||e)}</p>`;
+    else $(".hint").textContent="연결이 안 돼서 예전 숫자가 보이고 있어요. 잠시 후 새로고침해 주세요.";
+  }
+}
+try{const c=JSON.parse(localStorage.getItem(CK)||"null");if(c&&c.date){render(c,"새로 불러오는 중…");document.body.classList.add("stale")}}catch(e){}
+load();
+setInterval(()=>{if(!document.hidden)load()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+}
+</script>
+</body></html>
