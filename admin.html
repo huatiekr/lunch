@@ -345,7 +345,10 @@ $("#mon").addEventListener("toggle",()=>{if($("#mon").open&&!mon.ym)monLoad((st.
 $("#mPrev").onclick=()=>monShift(-1);
 $("#mNext").onclick=()=>monShift(1);
 $("#mSave").onclick=()=>{
-  const R=mon.data;if(!R)return;
+  // 이미지에는 이 달에 한 번도 없는 사람(확정·예정 모두)은 빼고 그림
+  const R0=mon.data;if(!R0)return;
+  const used=n=>R0.days.some(x=>x.cells[n]);
+  const R={...R0,names:R0.names.filter(used),groups:R0.groups.filter(used)};
   const K=monCalc(R),cols=K.cols,[y,m]=mon.ym.split("-").map(Number),DOWS="일월화수목금토";
   const S=2,F='"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif';
   const wD=84,wC=Math.max(52,...cols.map(n=>n.length*15+16)),wG=74,wT=50,rh=26,hh=32,top=66;
