@@ -55,6 +55,9 @@ details{background:var(--card);border:1.5px solid var(--line);border-radius:16px
 summary{font-weight:700;cursor:pointer;min-height:32px}
 .pl{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-bottom:8px}
 .pl button{border:1.5px solid var(--line);border-radius:10px;background:none}
+.pl .wk{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:-2px 0 6px}
+.pl .wk button{width:36px;height:32px;font-size:14px;color:var(--mute);border-style:dashed}
+.pl .wk button.on{background:var(--lid);color:#fff;border:1.5px solid var(--lid)}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;padding:0 14px}
 .btn.pri{background:var(--lid);border-color:var(--lid);color:#fff;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
@@ -184,19 +187,22 @@ function render(){
   $("#board").innerHTML=d.people.length?d.people.map(p=>`<button class="p ${CLS[p.v]}${p.changed?" chg":""}" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><span class="v">${esc(p.v)}</span>${p.changed?'<span class="tag">변경</span>':""}</button>`).join("")+GROUPS.map(g=>{const t=gtext(g);return `<button class="p grp${t==="없음"?" mx":""}" data-g="${g}"><span class="nm">${g}</span><span class="v">${t}</span></button>`}).join(""):`<p class="hint">아래 '직원 명단'에서 직원을 등록해 주세요.</p>`;
   $("#logWrap").hidden=!d.log.length;
   $("#log").innerHTML=d.log.map(l=>`<li><b>${esc(l.name)}</b> → ${esc(l.v)}${l.by?` <span class="hint">(${esc(l.by)} 변경)</span>`:""}<time>${esc(l.at)}</time></li>`).join("");
-  if(!st.draft){$("#cut").value=d.cutoff;st.draft=d.people.map(p=>({id:p.id,name:p.name,def:p.defNow||p.def,base:p.defNow||p.def}));drawPeople();if(!d.people.length)$("#cfg").open=true}
+  if(!st.draft){$("#cut").value=d.cutoff;st.draft=d.people.map(p=>({id:p.id,name:p.name,def:p.defNow||p.def,base:p.defNow||p.def,off:p.offNow||"",baseOff:p.offNow||""}));drawPeople();if(!d.people.length)$("#cfg").open=true}
 }
 
 function drawPeople(){
-  $("#pls").innerHTML=st.draft.map((p,i)=>`<div class="pl"><input value="${esc(p.name)}" data-i="${i}" data-f="name" maxlength="20" aria-label="이름" placeholder="이름"><select data-i="${i}" data-f="def" aria-label="기본 신청">${VALS.map(v=>`<option${v===p.def?" selected":""}>${v}</option>`).join("")}</select><button data-del="${i}" aria-label="삭제">✕</button></div>`).join("")||'<p class="hint">직원이 없어요. 아래 버튼으로 추가해 주세요.</p>';
+  $("#pls").innerHTML=st.draft.map((p,i)=>`<div class="pl"><input value="${esc(p.name)}" data-i="${i}" data-f="name" maxlength="20" aria-label="이름" placeholder="이름"><select data-i="${i}" data-f="def" aria-label="기본 신청">${VALS.map(v=>`<option${v===p.def?" selected":""}>${v}</option>`).join("")}</select><button data-del="${i}" aria-label="삭제">✕</button><div class="wk"><span class="hint">먹는 요일</span>${"월화수목금".split("").map(w=>`<button data-wk="${w}" data-i="${i}" aria-pressed="${!(p.off||"").includes(w)}" class="${(p.off||"").includes(w)?"":"on"}">${w}</button>`).join("")}</div></div>`).join("")||'<p class="hint">직원이 없어요. 아래 버튼으로 추가해 주세요.</p>';
 }
 $("#pls").addEventListener("input",e=>{const el=e.target;if(el.dataset.f)st.draft[+el.dataset.i][el.dataset.f]=el.value});
 $("#pls").addEventListener("change",e=>{const el=e.target;if(el.dataset.f)st.draft[+el.dataset.i][el.dataset.f]=el.value});
-$("#pls").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b){st.draft.splice(+b.dataset.del,1);drawPeople()}});
-$("#addP").onclick=()=>{st.draft.push({id:"",name:"",def:"6찬"});drawPeople();const ins=document.querySelectorAll('#pls [data-f="name"]');ins[ins.length-1]?.focus()};
+$("#pls").addEventListener("click",e=>{
+  const w=e.target.closest("[data-wk]");
+  if(w){const q=st.draft[+w.dataset.i],s=new Set((q.off||"").split(",").filter(Boolean));s.has(w.dataset.wk)?s.delete(w.dataset.wk):s.add(w.dataset.wk);q.off="월화수목금".split("").filter(c=>s.has(c)).join(",");drawPeople();return}
+  const b=e.target.closest("[data-del]");if(b){st.draft.splice(+b.dataset.del,1);drawPeople()}});
+$("#addP").onclick=()=>{st.draft.push({id:"",name:"",def:"6찬",off:"",baseOff:""});drawPeople();const ins=document.querySelectorAll('#pls [data-f="name"]');ins[ins.length-1]?.focus()};
 $("#saveP").onclick=async()=>{
   // 기본 신청은 이 화면에서 바꾼 사람만 보냄(그사이 신청 화면에서 바뀐 값을 덮어쓰지 않도록)
-  const list=st.draft.filter(p=>String(p.name).trim()).map(p=>({id:p.id,name:p.name,def:p.id&&p.def===p.base?"":p.def}));
+  const list=st.draft.filter(p=>String(p.name).trim()).map(p=>({id:p.id,name:p.name,def:p.id&&p.def===p.base?"":p.def,off:p.id&&p.off===p.baseOff?null:(p.off||"")}));
   try{const n=await run("adminSavePeople",st.key,list);toast(`명단 저장 (${n}명)`);st.draft=null;await load(st.date)}catch(e){toast(e.message||String(e))}
 };
 $("#saveCut").onclick=async()=>{try{await run("adminSaveCutoff",st.key,$("#cut").value);toast("마감 시각 저장");await load(st.date)}catch(e){toast(e.message||String(e))}};
@@ -219,10 +225,10 @@ $("#board").addEventListener("click",e=>{
   if(b.dataset.g){openGroup(b.dataset.g);return}
   const p=st.data.people.find(x=>x.id===b.dataset.id);if(!p)return;
   const md=s=>{const [,m,d]=s.split("-").map(Number);return `${m}/${d}`};
-  let mode="keep";
+  let mode=p.off?"once":"keep";
   const draw=()=>{
-  sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 기본 ${esc(p.def)}</p>
-  <div class="seg" role="radiogroup" aria-label="적용 범위"><button role="radio" aria-checked="${mode==="keep"}" class="${mode==="keep"?"on":""}" data-k="keep">${md(st.date)}부터 계속</button><button role="radio" aria-checked="${mode==="once"}" class="${mode==="once"?"on":""}" data-k="once">${md(st.date)} 하루만</button></div>
+  sh.innerHTML=`<h3>${esc(p.name)}</h3><p class="hint" style="margin:4px 0 0">${fmt(st.date)} · 기본 ${esc(p.def)}${p.off?` (안 먹는 요일 · 다른 요일은 ${esc(p.menu||"")})`:""}</p>
+  <div class="seg" role="radiogroup" aria-label="적용 범위"><button role="radio" aria-checked="${mode==="keep"}" class="${mode==="keep"?"on":""}" data-k="keep" ${p.off?"disabled":""}>${md(st.date)}부터 계속</button><button role="radio" aria-checked="${mode==="once"}" class="${mode==="once"?"on":""}" data-k="once">${md(st.date)} 하루만</button></div>
   <div class="opts">${VALS.map(o=>`<button class="opt ${CLS[o]}${o===p.v?" sel":""}" data-v="${o}">${o}</button>`).join("")}</div>
   <div class="row"><button class="btn" id="cls" style="margin-left:auto">닫기</button></div>`;
   $("#cls").onclick=close;
